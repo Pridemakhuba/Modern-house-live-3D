@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Modern house live 3D</title>
+<meta name="claude:search" content="Live 3D model of a modern double-storey five-bedroom house with a computer lab, double garage and pool. Drag to turn it, zoom in, lift off the roof or the first floor to see the furnished rooms, and switch between day and evening.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#cfe0ea;color:#1d2226;font:500 15px/1.3 Archivo,system-ui,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#c:active{cursor:grabbing}
+.bar{position:fixed;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px;pointer-events:none}
+#low{bottom:0}#top{top:0;justify-content:space-between;align-items:flex-start}
+.g{display:flex;background:#fffffff2;border-radius:12px;padding:4px;pointer-events:auto;box-shadow:0 2px 12px #0003;overflow-x:auto;max-width:100%}
+button{font:inherit;min-height:44px;padding:0 14px;border:0;border-radius:9px;background:none;color:#1d2226;white-space:nowrap;cursor:pointer}
+button:hover{background:#e9e4da}
+button[aria-pressed=true]{background:#23292d;color:#fff}
+button:focus-visible{outline:3px solid #1f78c8;outline-offset:-3px}
+h1{margin:0;font-size:17px;line-height:1.2;font-weight:700}
+#t{background:#fffffff2;border-radius:12px;padding:10px 14px;box-shadow:0 2px 12px #0003}
+#t p{margin:2px 0 0;font-size:14px;font-weight:400}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#labels span{position:absolute;left:0;top:0;background:#1d2226e6;color:#fff;font-size:13px;padding:3px 8px;border-radius:7px;white-space:nowrap;text-align:center}
+#load{position:fixed;inset:0;display:grid;place-content:center;background:#cfe0ea;gap:10px;text-align:center;font-size:17px}
+#load i{display:block;width:240px;height:8px;border-radius:4px;background:#fff;overflow:hidden}#load b{display:block;height:100%;width:4%;background:#a4623a}
+@media(max-width:700px){#t p{display:none}button{padding:0 10px;font-size:14px}#labels span{font-size:11px;padding:2px 5px}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700&display=swap">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="Live 3D model of the house. Drag to turn, scroll or pinch to zoom."></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div class="bar" id="top">
+<div id="t"><h1>Makhuba Pride Modern five-bedroom house</h1><p>Drag to turn. Scroll or pinch to zoom. Right-drag or two fingers to move.</p></div>
+<div class="g" role="group" aria-label="Time of day"><button data-time="day" aria-pressed="true">Day</button><button data-time="eve" aria-pressed="false">Evening</button><button id="spin" aria-pressed="false">Turn by itself</button></div>
+</div>
+<div class="bar" id="low">
+<div class="g" role="group" aria-label="Floors"><button data-floor="all" aria-pressed="true">Whole house</button><button data-floor="up" aria-pressed="false">First floor</button><button data-floor="gr" aria-pressed="false">Ground floor</button></div>
+<div class="g" role="group" aria-label="Go to view"><button data-view="front">Front</button><button data-view="pool">Pool</button><button data-view="back">Back</button><button data-view="top">Above</button><button data-view="living">Living room</button><button data-view="lab">Computer lab</button><button data-view="lounge">Upstairs lounge</button></div>
+</div>
+<div id="load"><div id="msg">Loading the house</div><i><b id="pb"></b></i></div>
+<script type="module">
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const $=s=>document.querySelector(s),cv=$('#c');
+const fail=m=>{$('#load').style.display='grid';$('#msg').textContent=m;$('#load i').style.display='none'};
+try{
+const rd=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});
+rd.setPixelRatio(Math.min(devicePixelRatio,2));rd.shadowMap.enabled=true;rd.shadowMap.type=T.PCFSoftShadowMap;rd.shadowMap.autoUpdate=false;
+rd.toneMapping=T.ACESFilmicToneMapping;
+const sc=new T.Scene(),cam=new T.PerspectiveCamera(42,1,.12,500);
+const pm=new T.PMREMGenerator(rd);sc.environment=pm.fromScene(new RoomEnvironment(),.04).texture;
+const skyTex=(a,b,c)=>{const k=document.createElement('canvas');k.width=4;k.height=512;const x=k.getContext('2d'),g=x.createLinearGradient(0,0,0,512);g.addColorStop(0,a);g.addColorStop(.42,b);g.addColorStop(.52,c);g.addColorStop(1,c);x.fillStyle=g;x.fillRect(0,0,4,512);const t=new T.CanvasTexture(k);t.colorSpace=T.SRGBColorSpace;t.mapping=T.EquirectangularReflectionMapping;return t};
+const SKY={day:skyTex('#5f97c9','#b9d5e6','#e9e6da'),eve:skyTex('#1a2a52','#5a6a9c','#e2a07c')};
+const sun=new T.DirectionalLight('#ffe2b8',3);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:5,far:90});sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;
+sun.target.position.set(10,0,9);sc.add(sun,sun.target);
+const hemi=new T.HemisphereLight('#e6eff5','#d8ccb6',1.5);sc.add(hemi);
+const LT=[[8.4,2.3,5.2],[13,2.3,10.5],[13.1,2.3,15.7],[8.7,2.3,14.4],[18,2.2,5.2],[8.5,5.3,8.3],[13,5.3,15.6],[4.2,5.3,13.8],[12.8,5.3,5.4],[21.2,-1,13.6]].map((p,i)=>{const l=new T.PointLight(i==9?'#8fe6f2':'#ffbf7d',0,9,1.6);l.position.set(...p);sc.add(l);return l});
+const ld=new T.TextureLoader(),an=rd.capabilities.getMaxAnisotropy();
+const tx=n=>{const t=ld.load('tex/'+n+'.jpg',()=>dirty(1));t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(8,an);return t};
+const M={},S=(n,o)=>M[n]=new T.MeshStandardMaterial({side:T.DoubleSide,envMapIntensity:.35,...o});
+for(const [n,r] of Object.entries({render:.95,inner:.95,concrete:.85,gravel:1,charcoal:.6,grass:1,fabric:1,rug:1,marble:.3,timber:.65,floor:.5,deck:.75,walnut:.55,stone:1,paver:.85,solar:.2}))S(n,{map:tx(n),roughness:r,bumpMap:null});
+M.grass.color.set('#f0f2d8');
+const C={frame:['#1b1c1d',.5],steel:['#a9adb0',.35,.8],black:['#101112',.4],cap:['#2f3133',.9],curtain:['#eee8dc',1],canvas:['#f1ebdd',1],white:['#efece4',.8],cushion:['#ddcfb5',1],throw:['#a9a08d',1],seat:['#8b8272',1],pot:['#b9b3a8',.8],carA:['#5a5e62',.3,.6],carB:['#8b9097',.3,.6],carglass:['#0c0e10',.08],red:['#a01410',.4],road:['#66645f',1],poolt:['#5fc0cd',.5],lampw:['#ffd9a0',.6],fire:['#ff7a20',.6],led:['#3a9cff',.6],screen:['#23364a',.25],glasso:['#a8c4cc',.15]};
+for(const [n,[c,r,m]] of Object.entries(C))S(n,{color:c,roughness:r,metalness:m||0});
+for(const [n,e] of [['lampw',1.6],['fire',2.5],['led',2],['screen',.5]]){M[n].emissive=new T.Color(M[n].color);M[n].emissiveIntensity=e}
+S('glass',{color:'#bcd3da',roughness:.04,transparent:true,opacity:.22,envMapIntensity:1.1,depthWrite:false});
+S('water',{map:tx('water'),roughness:.06,transparent:true,opacity:.78,envMapIntensity:1});M.waterb=M.water;
+const L={site:new T.Group,g:new T.Group,gf:new T.Group,s:new T.Group,u:new T.Group,uf:new T.Group,r:new T.Group,veg:new T.Group};Object.values(L).forEach(g=>sc.add(g));
+const oc=new OrbitControls(cam,cv);Object.assign(oc,{enableDamping:true,dampingFactor:.08,maxPolarAngle:1.555,minDistance:.6,maxDistance:75,zoomToCursor:true,autoRotateSpeed:.8});oc.target.set(10,2,10);oc.listenToKeyEvents(cv);cv.tabIndex=0;
+let need=2;const dirty=s=>{need=2;if(s)rd.shadowMap.needsUpdate=true};oc.addEventListener('change',()=>dirty());
+// data with progress
+const TOTAL=1600000,rs=await fetch('house.json');if(!rs.ok)throw Error('data '+rs.status);
+let got=0;const ch=[];const rr=rs.body.getReader();for(;;){const {done,value}=await rr.read();if(done)break;ch.push(value);got+=value.length;$('#pb').style.width=Math.min(96,got/TOTAL*100)+'%'}
+const J=JSON.parse(await new Blob(ch).text());
+const f32=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Float32Array(u.buffer)};
+for(const q of J.parts){const g=new T.BufferGeometry;g.setAttribute('position',new T.BufferAttribute(f32(q.p),3));g.setAttribute('uv',new T.BufferAttribute(f32(q.u),2));g.computeVertexNormals();const m=new T.Mesh(g,M[q.m]);const clear=/^(glass|water|waterb|lampw|led|screen|fire)$/.test(q.m);m.castShadow=!clear;m.receiveShadow=q.m!='glass';if(q.m=='glass')m.renderOrder=3;if(q.m[0]=='w'&&q.m[1]=='a'&&q.m[2]=='t')m.renderOrder=2;L[q.l].add(m)}
+// plants
+let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;
+const cloud=(cs,n,s,c)=>{const p=[],nn=[],k=[],v=new T.Vector3,a=new T.Vector3,b=new T.Vector3,col=new T.Color;for(let i=0;i<n;i++){const q=cs[i%cs.length];v.set(R()-.5,R()-.5,R()-.5).normalize();const w=q[3]*(.7+.35*R()),o=[q[0]+v.x*w,q[1]+v.y*w*.8,q[2]+v.z*w];a.set(R()-.5,R()-.5,R()-.5).normalize();b.set(R()-.5,R()-.5,R()-.5).cross(a).normalize();const h=s*(.7+.6*R()),e=(x,y,z)=>{p.push(o[0]+a.x*x+b.x*y,o[1]+a.y*x+b.y*y,o[2]+a.z*x+b.z*y);nn.push(v.x*.8,v.y*.8+.45,v.z*.8);k.push(col.r,col.g,col.b)};col.set(c).multiplyScalar(.6+.75*R()*(.6+.4*(v.y+1)/1.4));e(-h,0);e(0,-h*.5);e(h,0);e(-h,0);e(h,0);e(0,h*.5)}const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(nn,3));g.setAttribute('color',new T.Float32BufferAttribute(k,3));return g};
+const lm=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),bk=new T.MeshLambertMaterial({color:'#5b4836'});
+const crown=[];for(let j=0;j<14;j++){const a=j*2.4,r=.5+1.5*R();crown.push([Math.cos(a)*r,2.7+1.9*R()-r*.25,Math.sin(a)*r,.75+.4*R()])}
+const kinds={tree:cloud(crown,2600,.21,'#94a558'),red:cloud(crown,2200,.2,'#b04a34'),bush:cloud([[0,.32,0,.4],[.22,.28,.1,.32],[-.22,.28,.05,.34]],420,.085,'#8a9c50'),plant:cloud([[0,.75,0,.28],[.15,.55,.1,.25],[-.15,.6,-.08,.25],[0,.95,0,.22]],150,.12,'#7f9c4a')};
+{const p=[],nn=[],k=[],c=new T.Color;for(let i=0;i<150;i++){const a=R()*6.28,r=.15+.4*R(),h=.35+.4*R(),x=Math.cos(a),z=Math.sin(a);c.set('#cdb877').multiplyScalar(.6+.7*R());p.push(x*.05-z*.014,0,z*.05+x*.014,x*.05+z*.014,0,z*.05-x*.014,x*r,h,z*r);for(let j=0;j<3;j++){nn.push(x*.4,.9,z*.4);k.push(c.r,c.g,c.b)}}const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(nn,3));g.setAttribute('color',new T.Float32BufferAttribute(k,3));kinds.tuft=g}
+const O=new T.Object3D,inst=(g,m,l,to)=>{const q=new T.InstancedMesh(g,m,l.length);l.forEach(([x,y,z,s],i)=>{O.position.set(x/100,y,z/100);O.scale.setScalar(s);O.rotation.y=R()*6.28;O.updateMatrix();q.setMatrixAt(i,O.matrix)});q.castShadow=true;q.receiveShadow=true;q.computeBoundingSphere();to.add(q)};
+const tk=new T.CylinderGeometry(.09,.17,2.8,8);tk.translate(0,1.3,0);
+for(const k of ['tree','red','bush','tuft']){const l=J.veg.filter(v=>v[0]==k).map(v=>[v[1],-.18,v[2],v[3]*(k=='bush'?1.1:1)]);inst(kinds[k],lm,l,L.veg);if(k=='tree'||k=='red')inst(tk,bk,l,L.veg)}
+for(const g of ['gf','uf']){const l=J.pl.filter(v=>v[0]==g).map(v=>[v[1],v[3]/100,v[2],v[4]/120]);if(l.length)inst(kinds.plant,lm,l,L[g])}
+// floors, labels
+const NG=[['Kitchen',860,520],['Dining',1300,525],['Living room',1300,1070],['Bedroom 5',450,200],['Bath 5',130,320],['Pantry',514,614],['Laundry',330,840],['Foyer',860,1440],['Garage',330,1500],['Computer lab',1330,1570],['Covered patio',1820,500],['Pool',2125,1380]],
+NU=[['Bedroom 2',450,210],['Bath 2',444,513],['Walk-in closet',896,460],['Master bedroom',1280,520],['En-suite',1370,860],['Bath 3',1370,1080],['Family lounge',840,800],['Bedroom 3',1300,1570],['Bedroom 4',410,1370],['Bath 4',480,1070],['Terrace',330,1700],['Balcony',1840,520]];
+let fl='all',lb=[];const box=$('#labels');
+const floor=f=>{fl=f;L.r.visible=f=='all';L.u.visible=L.uf.visible=f!='gr';L.s.visible=f!='gr';box.innerHTML='';lb=(f=='gr'?NG:f=='up'?NU:[]).map(([n,x,y])=>{const e=document.createElement('span');e.textContent=n;box.append(e);return[e,new T.Vector3(x/100,f=='up'?4.4:1.2,y/100)]});document.querySelectorAll('[data-floor]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.floor==f));dirty(1)};
+const time=t=>{const e=t=='eve';sc.background=SKY[t];sun.position.set(e?-20:32,e?9:24,e?30:38);sun.intensity=e?.35:3.1;sun.color.set(e?'#ff9d6b':'#ffdfb0');hemi.intensity=e?.32:1.45;hemi.groundColor.set(e?'#6b5a4c':'#d8ccb6');hemi.color.set(e?'#7f8fc4':'#dcebf5');rd.toneMappingExposure=e?1.1:.9;LT.forEach((l,i)=>l.intensity=e?(i==9?7:16):(i==9||i==4?0:5));for(const k in M)if(!/glass|water/.test(k))M[k].envMapIntensity=e?.09:.45;M.lampw.emissiveIntensity=e?5:1.4;M.water.emissive.set(e?'#1f8c9c':'#000');M.water.emissiveIntensity=e?.8:0;M.poolt.emissive=new T.Color(e?'#1f8c9c':'#000');document.querySelectorAll('[data-time]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.time==t));dirty(1)};
+const VW={front:[[16,4,34],[9.6,2.8,12]],pool:[[27.5,3,24],[15,2.4,10]],back:[[21,8,-18],[10,2.5,6]],top:[[16,30,31],[10.5,0,9.5]],living:[[16.7,1.65,12.9],[14.6,1.35,10.6]],lab:[[10.95,1.7,13.9],[12.4,1.35,15.3]],lounge:[[7,4.72,11.4],[7.9,4.4,9.6]]};
+let fly=null;const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const go=n=>{const v=VW[n],wide=innerWidth/innerHeight,k=wide<1&&!/living|lab|lounge/.test(n)?1+(1-wide)*1.1:1,t=new T.Vector3(...v[1]),p=new T.Vector3(...v[0]).sub(t).multiplyScalar(k).add(t);if(/living|lab|lounge/.test(n)&&fl!='all')floor('all');cam.fov=/living|lab|lounge/.test(n)?68:42;cam.updateProjectionMatrix();if(calm.matches){cam.position.copy(p);oc.target.copy(t);oc.update();dirty();return}fly={a:cam.position.clone(),b:p,c:oc.target.clone(),d:t,t:performance.now()};dirty()};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.floor){floor(d.floor);if(d.floor!='all'&&oc.target.distanceTo(cam.position)<8)go('top')}if(d.time)time(d.time);if(d.view)go(d.view);if(b.id=='spin'){oc.autoRotate=!oc.autoRotate;b.setAttribute('aria-pressed',oc.autoRotate);dirty()}});
+cv.addEventListener('pointerdown',()=>{fly=null});cv.addEventListener('wheel',()=>{fly=null},{passive:true});
+const size=()=>{rd.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();dirty()};addEventListener('resize',size);size();
+floor('all');time('day');cam.position.set(27,9,31);oc.target.set(11,2,10.5);if(innerWidth<innerHeight)cam.position.set(38,15,44);oc.update();
+const v3=new T.Vector3;let last=0;
+const tick=t=>{requestAnimationFrame(tick);if(fly){let k=Math.min(1,(t-fly.t)/1100);k=k<0?0:k;const e=k*k*(3-2*k);cam.position.lerpVectors(fly.a,fly.b,e);oc.target.lerpVectors(fly.c,fly.d,e);if(k==1)fly=null;need=2}
+oc.update();if(oc.autoRotate)need=2;if(cam.position.y<.15){cam.position.y=.15;need=2}
+if(!calm.matches&&!document.hidden&&t-last>50){last=t;M.water.map.offset.set(Math.sin(t/4200)*.04,t/60000);if(cam.position.distanceTo(new T.Vector3(21,0,13))<45)need=Math.max(need,1)}
+if(need>0){need--;rd.render(sc,cam);for(const[e,p]of lb){v3.copy(p).project(cam);const on=v3.z<1&&Math.abs(v3.x)<1&&Math.abs(v3.y)<1;e.style.display=on?'':'none';e.style.transform=`translate(-50%,-50%) translate(${(v3.x+1)/2*innerWidth}px,${(1-v3.y)/2*innerHeight}px)`}}};
+requestAnimationFrame(tick);window.__go=go;$('#load').style.display='none';
+}catch(e){console.error(e);fail('The 3D house could not load. Check your connection, then reload this page.')}
+</script>
+</body>
+</html>
